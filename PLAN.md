@@ -1,5 +1,7 @@
 # Plan: two notification apps
 
+Update: for the POC, spend is stored in a local table on the phone. The API is deferred.
+
 ## Shape
 
 One Gradle project in Kotlin with Jetpack Compose, minSdk 26 (needed for snooze):
