@@ -1,7 +1,7 @@
 # Android POCs
 
 - `spend/` (Spend Log): records HSBC, RAKBANK and Wio spend notifications in a local table (bank, description, value).
-- `snoozer/` (Snoozer): snoozes notifications for an hour, until evening, tomorrow, next week or a chosen time.
+- `snoozer/` (Snoozer): snoozes notifications for an hour, until evening, tomorrow, next week or a chosen time. A pinned notification offers "Snooze latest".
 - `core/`: shared notification access code.
 
 ## Build

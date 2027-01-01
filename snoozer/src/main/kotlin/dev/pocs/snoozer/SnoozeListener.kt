@@ -17,18 +17,24 @@ class SnoozeListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         instance = null
+        Pinned.hide(this)
         shade.value = Shade()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = refresh()
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.packageName != packageName) refresh()
+    }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) = refresh()
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.packageName != packageName) refresh()
+    }
 
     fun refresh() {
         shade.value = Shade(
             active = activeNotifications.orEmpty().filter { it.isClearable }.sortedByDescending { it.postTime },
             snoozed = snoozedNotifications.orEmpty().toList(),
         )
+        Pinned.show(this, shade.value.active)
     }
 
     fun snooze(key: String, until: Long) {

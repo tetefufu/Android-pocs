@@ -2,14 +2,18 @@
 
 package dev.pocs.snoozer
 
+import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -31,17 +35,27 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 class MainActivity : ComponentActivity() {
+    private var snoozeLatest by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) snoozeLatest = intent.action == ACTION_SNOOZE_LATEST
         setContent {
-            MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) { App() }
+            MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                App(snoozeLatest) { snoozeLatest = false }
+            }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        snoozeLatest = intent.action == ACTION_SNOOZE_LATEST
     }
 }
 
 @Composable
-private fun App() {
+private fun App(snoozeLatest: Boolean, latestHandled: () -> Unit) {
     val context = LocalContext.current
     var access by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
@@ -51,6 +65,17 @@ private fun App() {
         access = hasNotificationAccess(context, SnoozeListener::class.java)
         SnoozeListener.instance?.refresh()
         onPauseOrDispose {}
+    }
+    val askToPost = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        SnoozeListener.instance?.refresh()
+    }
+    LaunchedEffect(Unit) { askToPost.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    // Wait for the list to load before opening the choices for the newest notification.
+    LaunchedEffect(snoozeLatest, shade.active) {
+        if (snoozeLatest) latest(shade.active)?.let {
+            chosen = it.key
+            latestHandled()
+        }
     }
     Scaffold { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
