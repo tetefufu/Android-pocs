@@ -4,9 +4,9 @@ Update: for the POC, spend is stored in a local table on the phone. The API is d
 
 ## Shape
 
-One Gradle project in Kotlin with Jetpack Compose, minSdk 26 (needed for snooze):
+One Gradle project in Kotlin with Jetpack Compose, minSdk 34:
 
-- `spend-forwarder/`: reads notifications and sends spend to an API
+- `spend/`: records spend notifications (API upload later)
 - `snoozer/`: snoozes notifications with Gmail-style time choices
 - `core/`: shared notification access setup and listener code
 
