@@ -66,6 +66,32 @@ class ParserTest {
         assertNull(Parser.bankIn("Wioletta"))
     }
 
+    @Test fun realFormatHsbcTransferOut() {
+        val s = Parser.parse(
+            "HSBC-UAE\n22/09/2026 Transfer from 000-000***-000 USD 4.99-. Your available balance is USD 1,000.00."
+        )!!
+        assertEquals("USD", s.currency)
+        assertEquals(BigDecimal("4.99"), s.value)
+        assertEquals("Transfer: from 000-000***-000", s.description)
+    }
+
+    @Test fun realFormatHsbcNotSpend() {
+        assertNull(
+            Parser.parse(
+                "Thank you for the payment of AED 0.10 on 04/09/2026 towards your Credit Card ending *** 0000. " +
+                    "Your credit card available balance is AED 1,000.00"
+            )
+        )
+        assertNull(Parser.parse("You have earned cashback of AED 850.00 credited to your card ending 0000."))
+        assertNull(
+            Parser.parse(
+                "Credit card ending 0000 Statement Date 10/12/2026. Total Amt Due AED 763.66, " +
+                    "Due Date 04/01/2027. Min. Amt Due AED 100.00. Please ignore if paid."
+            )
+        )
+        assertNull(Parser.parse("Your HSBC Card ending 0000 has now been unblocked."))
+    }
+
     @Test fun masksNumbers() {
         assertEquals("card ending #### ref ####", Parser.mask("card ending 1234 ref 123456789"))
     }

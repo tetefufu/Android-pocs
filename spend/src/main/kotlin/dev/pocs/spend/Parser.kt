@@ -8,7 +8,7 @@ data class Spend(val currency: String, val value: BigDecimal, val description: S
 object Parser {
     private const val CODES = "AED|Dhs?\\.?|USD|EUR|GBP|INR|SAR|QAR|OMR|KWD|BHD"
     private const val NUMBER = "\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,3})?|\\d+(?:\\.\\d{1,3})?"
-    private val amount = Regex("(?i)(?<![a-z])(?:($CODES)\\s*($NUMBER)|($NUMBER)\\s*($CODES)(?![a-z]))")
+    private val amount = Regex("(?i)(?<![a-z])(?:($CODES)\\s*($NUMBER)|(?<![\\d*.,-])($NUMBER)\\s*($CODES)(?![a-z]))")
     private val secret = Regex("(?i)\\b(otp|one[- ]time|verification code|passcode)\\b")
     private val notSpend = Regex(
         "(?i)\\b(declined|unsuccessful|failed|rejected|refund(ed)?|revers(ed|al)|credited|received|salary|deposit(ed)?|due)\\b"
@@ -26,18 +26,26 @@ object Parser {
 
     private val transfer = Regex("(?i)\\btransfer(red)?\\b")
 
+    private val cardBillPayment = Regex("(?i)\\btowards\\s+your\\s+(credit\\s+)?card\\b")
+
+    /** HSBC account transfers: "Transfer from 031-... USD 4.99-", where the trailing minus marks money out. */
+    private val accountTransfer = Regex("(?i)\\btransfer from\\s+(\\d[\\d*-]+)\\s+[a-z]{3}\\s*[\\d,.]*\\d(-?)")
+
     /** True for one-time codes, which must never be stored. */
     fun isSecret(text: String) = secret.containsMatchIn(text)
 
     fun parse(text: String): Spend? {
         if (isSecret(text) || notSpend.containsMatchIn(text) || !spendWord.containsMatchIn(text)) return null
+        if (cardBillPayment.containsMatchIn(text)) return null
+        val account = accountTransfer.find(text)
+        if (account != null && account.groupValues[2] != "-") return null
         val match = amount.findAll(text).firstOrNull {
             !balanceLead.containsMatchIn(text.substring(0, it.range.first))
         } ?: return null
         val (codeBefore, numberAfter, numberBefore, codeAfter) = match.destructured
         val code = codeBefore.ifEmpty { codeAfter }.uppercase().trimEnd('.')
         val value = BigDecimal(numberAfter.ifEmpty { numberBefore }.replace(",", ""))
-        val description = (labelledMerchant.find(text)
+        val description = account?.let { "from ${it.groupValues[1]}" } ?: (labelledMerchant.find(text)
             ?: fromMerchant.find(text, match.range.last + 1)
             ?: merchant.find(text, match.range.last + 1))?.groupValues?.get(1)?.trim()
             ?: text.replace('\n', ' ').take(80)
