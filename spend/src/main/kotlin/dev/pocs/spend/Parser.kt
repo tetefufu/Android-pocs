@@ -14,7 +14,7 @@ object Parser {
         "(?i)\\b(declined|unsuccessful|failed|rejected|refund(ed)?|revers(ed|al)|credited|received|salary|deposit(ed)?|due)\\b"
     )
     private val spendWord = Regex(
-        "(?i)\\b(spent|purchase[d]?|paid|payment|debited|charged|transaction|used|withdrawn|withdrawal|sent)\\b"
+        "(?i)\\b(spent|purchase[d]?|paid|payment|debited|charged|transaction|used|withdrawn|withdrawal|sent|transfer(red)?)\\b"
     )
     private val balanceLead = Regex("(?i)(balance|bal\\.?|limit)\\s*(is|of|:)?\\s*$")
     private val merchant = Regex(
@@ -23,6 +23,8 @@ object Parser {
 
     private val labelledMerchant = Regex("(?im)^\\s*at\\s*:\\s*(.+)$")
     private val fromMerchant = Regex("(?i)\\bfrom\\s+(?!your\\b)(.+?)\\s+on\\s+\\d")
+
+    private val transfer = Regex("(?i)\\btransfer(red)?\\b")
 
     /** True for one-time codes, which must never be stored. */
     fun isSecret(text: String) = secret.containsMatchIn(text)
@@ -39,7 +41,9 @@ object Parser {
             ?: fromMerchant.find(text, match.range.last + 1)
             ?: merchant.find(text, match.range.last + 1))?.groupValues?.get(1)?.trim()
             ?: text.replace('\n', ' ').take(80)
-        return Spend(if (code.startsWith("DH")) "AED" else code, value, description)
+        // Marked so that money moved between accounts can be told apart from purchases.
+        val label = if (transfer.containsMatchIn(text)) "Transfer: $description" else description
+        return Spend(if (code.startsWith("DH")) "AED" else code, value, label)
     }
 
     private val accountNumber = Regex("(?i)((?:ending|card|a/c|account|x{2,}|\\*{2,})\\s*(?:no\\.?\\s*|with\\s+)?:?\\s*)\\d{3,}")
@@ -48,7 +52,7 @@ object Parser {
     /** Hides card and account numbers before text leaves the app. */
     fun mask(text: String) = text.replace(accountNumber, "$1####").replace(longNumber, "####")
 
-    private val banks = listOf("HSBC" to "hsbc", "RAKBANK" to "rakbank", "Wio" to "\\bwio\\b")
+    private val banks = listOf("HSBC" to "hsbc", "RAKBANK" to "rakbank", "Wio" to "\\bwio(?![a-z])|\\bwio ?personal")
 
     fun bankIn(text: String): String? =
         banks.firstOrNull { Regex("(?i)${it.second}").containsMatchIn(text) }?.first

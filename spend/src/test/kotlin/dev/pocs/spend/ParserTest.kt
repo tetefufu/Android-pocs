@@ -52,6 +52,20 @@ class ParserTest {
         assertEquals(false, "0000\n" in Parser.mask(text))
     }
 
+    @Test fun realFormatTransfer() {
+        val s = Parser.parse(
+            "WioPersonal\nYour local transfer of AED 1,000 to Interactive Brokers LLC from your account " +
+                "number 00XXXX0000 was processed."
+        )!!
+        assertEquals(BigDecimal("1000"), s.value)
+        assertEquals("Transfer: Interactive Brokers LLC", s.description)
+    }
+
+    @Test fun findsSmsSender() {
+        assertEquals("Wio", Parser.bankIn("WioPersonal"))
+        assertNull(Parser.bankIn("Wioletta"))
+    }
+
     @Test fun masksNumbers() {
         assertEquals("card ending #### ref ####", Parser.mask("card ending 1234 ref 123456789"))
     }
