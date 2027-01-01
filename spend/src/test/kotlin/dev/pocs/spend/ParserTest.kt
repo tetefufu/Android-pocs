@@ -5,7 +5,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.math.BigDecimal
 
-// Made-up texts: none of these are confirmed bank formats.
+// The two "real format" tests follow real alerts, with card numbers and balances replaced.
+// The other texts are made up.
 class ParserTest {
     @Test fun purchase() {
         val s = Parser.parse("Purchase of AED 45.50 at Example Cafe on 01/01 using card ending 1234.")!!
@@ -30,6 +31,25 @@ class ParserTest {
         assertNull(Parser.parse("AED 5,000 credited to your account"))
         assertNull(Parser.parse("123456 is your OTP for a payment of AED 10"))
         assertNull(Parser.parse("Your statement balance is AED 100"))
+    }
+
+    @Test fun realFormatSentence() {
+        val s = Parser.parse(
+            "AED 226.32 is charged on your Credit card 400000******0000 from S G COMMUNITY MANAGEME on 01/01. " +
+                "Combined Avail.Bal is AED 1000.00."
+        )!!
+        assertEquals(BigDecimal("226.32"), s.value)
+        assertEquals("S G COMMUNITY MANAGEME", s.description)
+    }
+
+    @Test fun realFormatLabelled() {
+        val text = "Credit Card Purchase\nCard Ending: 0000\nAt: AMAZONUFR DI, Dubai\nAmount: AED 58.00\n" +
+            "Date: 25/12/2026, 09:08\nAvailable Limit: AED 1,000.00"
+        val s = Parser.parse(text)!!
+        assertEquals("AED", s.currency)
+        assertEquals(BigDecimal("58.00"), s.value)
+        assertEquals("AMAZONUFR DI, Dubai", s.description)
+        assertEquals(false, "0000\n" in Parser.mask(text))
     }
 
     @Test fun masksNumbers() {
